@@ -62,15 +62,16 @@ footer{font-size:14px}
 <button class="primary" id="show">Anlamı göster</button>
 <div hidden id="answer"><h3 id="meaning"></h3><p id="hint"></p><div class="row"><button onclick="rate(false)">Tekrar sor</button><button class="primary" id="good" onclick="rate(true)"></button></div></div></dialog>
 <dialog id="linkBox">
-<h2>GitHub ile eşitle</h2><p id="connectionError" role="alert"></p>
+<h2>GitHub ile eşitle</h2><p id="connectionError" role="alert"></p><button id="forget" hidden>Kaydedilen anahtarı unut</button>
 <form id="connectForm">
 <p>1. <a href="https://github.com/new?name=Vocarepeat-data" target="_blank" rel="noreferrer">Vocarepeat-data</a> deposunu bir kez Private ve Add README ile oluştur. Her zaman gizli tut.</p>
 <p>2. <a href="https://github.com/settings/personal-access-tokens/new?name=Vocarepeat&amp;contents=write" target="_blank" rel="noreferrer">Cihaza özel anahtar oluştur.</a> Only select repositories altında yalnızca Vocarepeat-data seç. Contents için Read and write izni ver.</p>
 <label>GitHub erişim anahtarı<input id="accessKey" type="password" autocomplete="off" required pattern="github_pat_.+" placeholder="github_pat_…"></label>
-<p>Anahtar yalnızca bu sayfanın belleğinde tutulur. Yenilendiğinde yeniden girmen gerekir. Yerel kartlar onayınla aktarılır.</p>
+<label><input type="checkbox" style="width:auto;display:inline" id="remember"> Bu cihazda hatırla</label>
+<p>Anahtar sekme yenilenince korunur. İşaretlersen tarayıcı kapandıktan sonra da bu profilde saklanır. Aynı kingjack17.github.io alanındaki kodlar anahtara erişebilir. Yalnızca kendi cihazında ve sadece veri deposuna özel anahtarla kullan.</p>
 <button class="primary">Bağlan</button></form>
 <div hidden id="connectedPanel"><p>Şu anda özel depodaki kartları görüyorsun. Aynı kartlarda depodaki tekrar geçmişi korunur. Silinen kartlar Git geçmişinde kalır.</p>
-<button id="mergeCards"></button> <button id="unlink">Yerel moda dön</button></div>
+<button id="mergeCards"></button> <button id="unlink">Bağlantıyı kes ve unut</button></div>
 <p><button onclick="linkBox.close()">Kapat ve devam et</button></p></dialog>
 <script>
 const key='vocarepeat-v1', intervals=[1,3,7,14,30,60]
@@ -300,21 +301,47 @@ for(const modal of document.querySelectorAll('dialog')){
  modal.addEventListener('cancel',e=>{if(working)e.preventDefault()})
  modal.addEventListener('close',refreshCards)
 }
-document.getElementById('connectForm').onsubmit=async e=>{
+const credentialKey='vocarepeat-github-v1'
+const remember=document.getElementById('remember')
+const forget=document.getElementById('forget')
+function clearCredential(){
+ for(const area of ['localStorage','sessionStorage']){
+  try{window[area].removeItem(credentialKey)}catch{}
+ }
+ remember.checked=false
+ forget.hidden=true
+}
+forget.onclick=()=>{clearCredential();syncStatus.textContent='Yerel mod';linkBox.close()}
+document.getElementById('connectForm').onsubmit=e=>{
  e.preventDefault()
+ connectGithub(secret.value.trim(),false)
+}
+async function connectGithub(value,automatic){
  if(working)return
- working=true;token=secret.value.trim();secret.value=''
+ working=true;token=value;secret.value=''
  document.body.inert=true
+ syncStatus.textContent='GitHub bağlantısı kuruluyor…'
  try{
   const result=await readRemote()
   localCards=data
-  disconnect('GitHub modu · Sayfa yenilenince yeniden bağlan.')
+  let info='GitHub modu'
+  if(!automatic){
+   const persistent=remember.checked
+   clearCredential()
+   try{
+    const area=persistent?localStorage:sessionStorage
+    area.setItem(credentialKey,value)
+    remember.checked=persistent
+   }catch{info+=' · Tarayıcı anahtarı saklayamadı.'}
+  }
+  disconnect(info)
   showRemote(result.list,result.id)
   linkButton.textContent='GitHub bağlı'
   updatePanel()
-  if(!localCards.length)linkBox.close()
+  if(!automatic&&!localCards.length)linkBox.close()
  }catch(err){
   token=''
+  syncStatus.textContent='Yerel mod · '+describe(err)
   document.getElementById('connectionError').textContent=describe(err)
  }finally{working=false;document.body.inert=false}
 }
@@ -324,6 +351,7 @@ document.getElementById('mergeCards').onclick=async()=>{
  if(confirm(extra.length+' kart özel depoya eklensin mi? Yerel kopya korunur.')&&await save([...extra,...data]))linkBox.close()
 }
 document.getElementById('unlink').onclick=()=>{
+ clearCredential()
  token='';sha='';data=localCards;localCards=null;generation++
  disconnect('Kartların bu tarayıcıda saklanır.')
  linkButton.textContent='GitHub ile bağlan';syncStatus.textContent='Yerel mod'
@@ -331,4 +359,13 @@ document.getElementById('unlink').onclick=()=>{
 }
 window.addEventListener('focus',refreshCards)
 setInterval(refreshCards,30000)
+try{
+ const saved=localStorage.getItem(credentialKey)
+ const previous=saved||sessionStorage.getItem(credentialKey)
+ if(previous){
+  remember.checked=!!saved
+  forget.hidden=false
+  connectGithub(previous,true)
+ }
+}catch{syncStatus.textContent='Yerel mod · Tarayıcı depolama iznini kontrol et.'}
 </script></html>
