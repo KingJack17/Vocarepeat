@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocarepeat • İngilizce defterim</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:0 5%;max-width:1150px;background:#f7f8f4;color:#172f2b;font:16px/1.5 system-ui;overflow-wrap:anywhere}
+header,.row,article,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{padding:25px 0;justify-content:space-between}
+strong{font-size:23px;letter-spacing:-1px}
+strong i{color:#118069;font-style:normal}
+button,select,input,textarea{font:inherit;padding:11px 15px;border:1px solid #dce4de;border-radius:12px;background:white;color:inherit;min-width:0}
+button{cursor:pointer;font-weight:600;font-size:14px}
+button:hover{filter:brightness(.93)}
+.primary{background:#10634f;color:white;border:none}
+section{background:#123e36;color:white;padding:36px;border-radius:24px;position:relative;overflow:hidden}
+section svg{position:absolute;right:4%;height:90%;top:5%;width:36%}
+section button{background:#d6fa87;border:none;color:#163f31}
+small{font-size:12px;font-weight:700;letter-spacing:1.5px;color:#d6fa87}
+h1{font:normal clamp(30px,4vw,46px) Georgia;margin:12px 0 24px}
+h2{letter-spacing:-.7px;margin:0 auto 0 0}
+nav{margin:34px 0 16px}
+article{padding:19px;background:white;border:1px solid #e3e8e2;border-radius:16px;margin:10px 0}
+article div{flex:1;min-width:150px}
+b{display:block;font-size:18px}
+span,p,footer{color:#536861}
+em{font:600 13px system-ui;background:#e4f4e9;border-radius:8px;padding:6px 10px}
+em[data-t=Kalıp]{background:#fbeacb;color:#845318}
+em[data-t=Cümle]{background:#ece7fe;color:#544093}
+dialog{width:min(94%,510px);border:0;border-radius:22px;padding:26px;color:inherit}
+dialog::backdrop{background:#09251f99}
+label{display:block;font-weight:600;margin:15px 0}
+label>*{display:block;width:100%;margin-top:5px;font-weight:400}
+#study{text-align:center}
+#study .row{justify-content:center}
+#study h2{margin:32px 0}
+#remove{color:#a03737;margin-right:auto}
+footer{font-size:14px}
+@media(max-width:720px){section svg{display:none}section{padding:24px}nav h2{width:100%}nav input{flex:1;width:50%}article div{flex-basis:65%}article{gap:9px}strong{font-size:20px}button{padding:11px}}
+</style>
+<header><strong><i>◖))</i> Vocarepeat</strong><button id="linkButton">GitHub ile bağlan</button><button class="primary" onclick="edit()">＋ Kart ekle</button></header>
+<p id="syncStatus" role="status">Yerel mod</p><section>
+<svg viewBox="0 0 330 210" aria-hidden="true">
+<g fill="none" stroke="#548074"><circle cx="167" cy="105" r="102"/><circle cx="167" cy="105" r="84"/></g>
+<rect x="77" y="49" width="166" height="122" rx="16" fill="#f5ba77" transform="rotate(-16 160 110)"/>
+<g transform="rotate(10 175 104)"><rect x="93" y="39" width="168" height="122" rx="16" fill="#dbfa93"/>
+<path d="M126 96v10m13-20v30m13-44v58m13-44v30m13-55v80m13-63v46m13-37v28m13-39v50m13-30v10" stroke="#123e36" stroke-width="7" stroke-linecap="round"/></g>
+<path fill="#fff" d="M60 15q0 23 21 23-21 0-21 23 0-23-21-23 21 0 21-23M284 142q0 17 16 17-16 0-16 17 0-17-16-17 16 0 16-17"/>
+</svg>
+<small>GÜNLÜK TEKRAR</small><h1 id="headline"></h1><button id="start"></button>
+</section>
+<nav class="row"><h2 id="count"></h2><input type="search" id="query" placeholder="Kartlarda ara…" aria-label="Kartlarda ara"><select id="filter" aria-label="Tür"><option value="">Tüm türler</option><option>Kelime</option><option>Kalıp</option><option>Cümle</option></select></nav>
+<main id="cards"></main>
+<footer><span id="storageText">Kartların bu tarayıcıda saklanır. Silinmeye karşı yedek al.</span><div class="row"><button hidden id="folderBtn">Otomatik yedekle</button><button id="backup">Yedek indir</button><button onclick="file.click()">Yükle</button><input hidden type="file" id="file" accept=".json"></div></footer>
+<dialog id="editor"><form id="entry"><h2 id="heading"></h2>
+<label>Tür<select id="kind"><option>Kelime</option><option>Kalıp</option><option>Cümle</option></select></label>
+<label>İngilizce<textarea id="en" required placeholder="Örn. Count me in!" lang="en"></textarea></label>
+<label>Türkçe anlamı<input id="tr" required placeholder="Beni de say!"></label>
+<label>Not veya kaynak (isteğe bağlı)<input id="note" placeholder="Nerede duydun?"></label>
+<div class="row"><button type="button" id="remove">Sil</button><button type="button" onclick="editor.close()">Vazgeç</button><button class="primary">Kaydet</button></div></form></dialog>
+<dialog id="study"><div class="row"><span id="progress"></span><button onclick="study.close()">Kapat</button></div>
+<h2 id="front" lang="en"></h2><button id="listen">▷ Dinle</button>
+<button class="primary" id="show">Anlamı göster</button>
+<div hidden id="answer"><h3 id="meaning"></h3><p id="hint"></p><div class="row"><button onclick="rate(false)">Tekrar sor</button><button class="primary" id="good" onclick="rate(true)"></button></div></div></dialog>
+<dialog id="linkBox">
+<h2>GitHub ile eşitle</h2><p id="connectionError" role="alert"></p>
+<form id="connectForm">
+<p>1. <a href="https://github.com/new?name=Vocarepeat-data" target="_blank" rel="noreferrer">Vocarepeat-data</a> deposunu bir kez Private ve Add README ile oluştur. Her zaman gizli tut.</p>
+<p>2. <a href="https://github.com/settings/personal-access-tokens/new?name=Vocarepeat&amp;contents=write" target="_blank" rel="noreferrer">Cihaza özel anahtar oluştur.</a> Only select repositories altında yalnızca Vocarepeat-data seç. Contents için Read and write izni ver.</p>
+<label>GitHub erişim anahtarı<input id="accessKey" type="password" autocomplete="off" required pattern="github_pat_.+" placeholder="github_pat_…"></label>
+<p>Anahtar yalnızca bu sayfanın belleğinde tutulur. Yenilendiğinde yeniden girmen gerekir. Yerel kartlar onayınla aktarılır.</p>
+<button class="primary">Bağlan</button></form>
+<div hidden id="connectedPanel"><p>Şu anda özel depodaki kartları görüyorsun. Aynı kartlarda depodaki tekrar geçmişi korunur. Silinen kartlar Git geçmişinde kalır.</p>
+<button id="mergeCards"></button> <button id="unlink">Yerel moda dön</button></div>
+<p><button onclick="linkBox.close()">Kapat ve devam et</button></p></dialog>
+<script>
+const key='vocarepeat-v1', intervals=[1,3,7,14,30,60]
+let data=[],current,queue=[]
+try{data=JSON.parse(localStorage.getItem(key)||'[]')}catch{alert('Tarayıcı kayıtlarına erişilemiyor.')}
+function saveLocal(next){
+ try{localStorage.setItem(key,JSON.stringify(next))}
+ catch{alert('Kaydedilemedi. Tarayıcı depolama izinlerini kontrol et.');return false}
+ data=next; render(); return true
+}
+function edit(c){
+ current=c;heading.textContent=c?'Kartı düzenle':'Yeni kart'
+ kind.value=c?.kind||'Kelime';en.value=c?.en||'';tr.value=c?.tr||'';note.value=c?.note||''
+ remove.hidden=!c;editor.showModal();en.focus()
+}
+entry.onsubmit=async e=>{
+ e.preventDefault()
+ const c={kind:kind.value,en:en.value.trim(),tr:tr.value.trim(),note:note.value.trim(),due:0,level:0}
+ if(!c.en||!c.tr)return alert('İngilizce ifadeyi ve anlamını yaz.')
+ if(current&&current.en===c.en&&current.tr===c.tr){c.level=current.level;c.due=current.due;c.reviews=current.reviews||[]}
+ query.value=filter.value=''
+ if(await save(current?data.map(x=>x===current?c:x):[c,...data]))editor.close()
+}
+remove.onclick=async()=>{if(confirm('Bu kart silinsin mi?')&&await save(data.filter(x=>x!==current)))editor.close()}
+function speak(c){
+ if(!window.speechSynthesis)return alert('Bu tarayıcı seslendirmeyi desteklemiyor.')
+ speechSynthesis.cancel()
+ const u=new SpeechSynthesisUtterance(c.en);u.lang='en-US';u.rate=.9
+ u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))alert('İngilizce ses kullanılamıyor.')}
+ speechSynthesis.speak(u)
+}
+function due(){return data.filter(c=>c.due<=Date.now())}
+function render(){
+ const n=due().length
+ headline.textContent=n?n+' kart tekrara hazır':data.length?'Günlük tekrar tamam!':'Bugün ne duydun?'
+ start.textContent=n?'Tekrara başla →':data.length?'Tümünü çalış →':'İlk kartını ekle →'
+ count.textContent='Kartlarım ('+data.length+')'
+ cards.replaceChildren()
+ for(const c of data){
+ if(filter.value&&filter.value!==c.kind)continue
+ if(![c.en,c.tr,c.note].some(t=>t.toLowerCase().includes(query.value.trim().toLowerCase())))continue
+ const a=document.createElement('article')
+ a.innerHTML='<em></em><div><b lang="en"></b><span></span></div><span></span><button>▷ Dinle</button><button>Düzenle</button>'
+ const [tag,body,date,audio,change]=a.children
+ if(c.reviews?.length)date.title=c.reviews.length+" tekrar"
+ tag.textContent=tag.dataset.t=c.kind;body.firstChild.textContent=c.en;body.lastChild.textContent=c.tr
+ if(c.reviews?.length){const info=document.createElement("details");info.innerHTML="<summary></summary>";info.firstChild.textContent=c.reviews.length+" tekrar";info.append(c.reviews.slice().reverse().map(r=>new Date(r.time).toLocaleString("tr-TR")+" · "+(r.ok?"Bildim":"Tekrar sor")).join(" / "));body.append(info)}
+ if(c.note){const p=document.createElement('p');p.textContent=c.note;body.append(p)}
+ date.textContent=c.due<=Date.now()?'Hazır':new Date(c.due).toLocaleDateString('tr-TR')
+ audio.onclick=()=>speak(c);change.onclick=()=>edit(c);cards.append(a)
+ }
+ if(!cards.children.length)cards.textContent=data.length?'Eşleşen kart yok.':'Bir kelime, kalıp veya cümle ekleyerek başla.'
+}
+query.oninput=filter.onchange=render
+start.onclick=()=>{
+ if(!data.length)return edit()
+ queue=due();if(!queue.length)queue=data.slice()
+ nextCard();study.showModal()
+}
+function nextCard(){
+ if(!queue.length){study.close();return}
+ const c=queue[0];progress.textContent=c.kind+' · Kalan '+queue.length
+ front.textContent=c.en;meaning.textContent=c.tr;hint.textContent=c.note
+ answer.hidden=true;show.hidden=false
+ good.textContent='Bildim · '+intervals[c.level]+' gün sonra'
+}
+listen.onclick=()=>speak(queue[0])
+show.onclick=()=>{answer.hidden=false;show.hidden=true}
+async function rate(ok){
+ const c=queue[0],date=new Date()
+ date.setDate(date.getDate()+intervals[c.level]);date.setHours(0,0,0,0)
+ const updated={...c,reviews:[...(c.reviews||[]),{time:Date.now(),ok}],due:ok?date.getTime():0,level:ok?Math.min(c.level+1,intervals.length-1):0}
+ if(!await save(data.map(x=>x===c?updated:x)))return
+ queue.shift();if(!ok)queue.push(updated);nextCard()
+}
+backup.onclick=()=>{
+ const a=document.createElement('a');a.download=filename()
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function valid(list){return !(!Array.isArray(list)||!list.every(c=>['Kelime','Kalıp','Cümle'].includes(c.kind)&&[c.en,c.tr,c.note].every(t=>typeof t==='string')&&Number.isFinite(c.due)&&Number.isInteger(c.level)&&intervals[c.level]&&(!('reviews' in c)||Array.isArray(c.reviews)&&c.reviews.every(r=>Number.isFinite(r.time)&&typeof r.ok==='boolean'))))}
+file.onchange=async()=>{
+ const before=generation
+ try{
+ const list=JSON.parse(await file.files[0].text())
+ if(!valid(list))throw Error()
+ if(before!==generation)return alert("Kartlar değişti. Yeniden dene.")
+ if(confirm(list.length+' kart yüklenecek. Mevcut kartların yerine bu yedek kullanılsın mı?'))await save(list)
+ }catch{alert('Geçersiz yedek dosyası.')}
+ file.value=''
+}
+render();window.onfocus=render
+let generation=0, folder=null, pending=Promise.resolve(), target=''
+const folderButton=document.getElementById('folderBtn')
+const storageLabel=document.getElementById('storageText')
+function filename(){
+ return 'Vocarepeat-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'
+}
+function disconnect(message){
+ folder=null
+ folderButton.textContent='Otomatik yedekle'
+ storageLabel.textContent=message
+}
+function syncFile(){
+ if(!folder)return
+ const destination=folder, json=JSON.stringify(data), version=generation
+ storageLabel.textContent='Tarayıcıya kaydedildi. Dosya yazılıyor…'
+ pending=pending.then(async()=>{
+  if(destination!==folder)return
+  const handle=await destination.getFileHandle(target,{create:true})
+  const writer=await handle.createWritable()
+  await writer.write(json)
+  await writer.close()
+  if(destination===folder&&version===generation)
+   storageLabel.textContent='Yedeklendi · '+destination.name+' / '+target+' · '+new Date().toLocaleTimeString('tr-TR')+' · Sayfayı yenileyince klasörü tekrar seç.'
+ }).catch(()=>{
+  if(destination===folder){
+   disconnect('Dosyaya yazılamadı. Kartlar tarayıcıda. Yedek indir seçeneğini kullan.')
+   alert(storageLabel.textContent)
+  }
+ })
+}
+function saveDevice(next){
+ if(!saveLocal(next))return false
+ generation++
+ syncFile()
+ return true
+}
+folderButton.hidden=typeof window.showDirectoryPicker!=='function'
+folderButton.onclick=async()=>{
+ if(folder){
+  await pending
+  disconnect('Otomatik yedekleme durdu. Kartlar tarayıcıda.')
+  return
+ }
+ if(!confirm('Seçtiğin klasörde yeni bir JSON dosyası oluşturulacak. Sayfa açıkken her değişiklik bu dosyaya da kaydedilecek. Yenilediğinde klasörü tekrar seç.'))return
+ try{
+  folder=await window.showDirectoryPicker({mode:'readwrite',id:'vocarepeat'})
+  target=filename()
+  folderButton.textContent='Yedeklemeyi durdur'
+  syncFile()
+ }catch(err){
+  if(err.name!=='AbortError')disconnect('Klasöre erişilemedi. Yedek indir seçeneğini kullan.')
+ }
+}
+const repoURL='https://api.github.com/repos/KingJack17/Vocarepeat-data'
+const cardPath='/contents/cards.json'
+let token='', sha='', working=false, localCards=null
+const syncStatus=document.getElementById('syncStatus')
+const linkButton=document.getElementById('linkButton')
+const linkBox=document.getElementById('linkBox')
+const secret=document.getElementById('accessKey')
+function encodeCards(list){
+ const bytes=new TextEncoder().encode(JSON.stringify(list))
+ if(bytes.length>1000000)throw Error('Dosya 1 MB sınırını aştı. Yedek indir.')
+ let binary=''
+ for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
+ return btoa(binary)
+}
+async function github(path='',body){
+ const response=await fetch(repoURL+path,{
+  method:body?'PUT':'GET',redirect:'error',cache:'no-store',
+  headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+  body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(20000)
+ })
+ if(response.status===404&&path===cardPath&&!body&&!sha)return null
+ if(!response.ok)throw Error((response.status===409||response.status===422)?
+ 'Diğer cihazda değişiklik olabilir. Pencereyi kapatıp eşitle ve tekrar dene.':
+ 'GitHub erişimi başarısız ('+response.status+'). Depoyu ve anahtar izinlerini kontrol et.')
+ return response.json()
+}
+async function checkRepo(){
+ const info=await github()
+ if(info.private!==true||info.full_name.toLowerCase()!=='kingjack17/vocarepeat-data'||!info.default_branch)
+ throw Error('Yalnızca özel Vocarepeat-data deposu kullanılabilir.')
+}
+async function readRemote(){
+ await checkRepo()
+ const file=await github(cardPath)
+ if(!file)return {list:[],id:''}
+ if(file.type!=='file'||file.encoding!=='base64'||!file.sha)throw Error('cards.json okunamadı. Dosyayı ve boyutunu kontrol et.')
+ const list=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content),c=>c.charCodeAt(0))))
+ if(!valid(list))throw Error('GitHub kart dosyası geçersiz.')
+ return {list,id:file.sha}
+}
+function showRemote(list,id){
+ data=list;sha=id;generation++;render()
+ syncStatus.textContent='Özel GitHub deposu · '+data.length+' kart · '+new Date().toLocaleTimeString('tr-TR')
+}
+function describe(e){
+ return e.name==='Error'?e.message:'GitHub bağlantısını ve kart dosyasını kontrol et.'
+}
+async function save(next){
+ if(!token)return saveDevice(next)
+ if(working)return false
+ working=true;document.body.inert=true
+ try{
+  await checkRepo()
+  const result=await github(cardPath,{message:'Kartları güncelle',content:encodeCards(next),sha:sha||undefined})
+  showRemote(next,result.content.sha)
+  syncFile()
+  return true
+ }catch(e){
+  syncStatus.textContent='Kayıt doğrulanamadı. '+describe(e)
+  alert(syncStatus.textContent);return false
+ }finally{working=false;document.body.inert=false}
+}
+async function refreshCards(){
+ if(!token||working||document.hidden||document.querySelector('dialog[open]'))return
+ const version=generation
+ try{
+  const result=await readRemote()
+  if(version!==generation||working||document.querySelector('dialog[open]'))return
+  if(result.id!==sha){showRemote(result.list,result.id);syncFile()}
+  else syncStatus.textContent='GitHub ile eşitlendi · '+new Date().toLocaleTimeString('tr-TR')
+ }catch(e){if(version===generation)syncStatus.textContent='Eşitlenemedi. '+describe(e)}
+}
+function updatePanel(){
+ document.getElementById('connectForm').hidden=!!token
+ document.getElementById('connectedPanel').hidden=!token
+ document.getElementById('connectionError').textContent=''
+ if(token)document.getElementById('mergeCards').textContent=localCards.length+' yerel kartı birleştir'
+}
+linkButton.onclick=()=>{updatePanel();linkBox.showModal()}
+linkBox.onclose=()=>{secret.value=''}
+for(const modal of document.querySelectorAll('dialog')){
+ modal.addEventListener('cancel',e=>{if(working)e.preventDefault()})
+ modal.addEventListener('close',refreshCards)
+}
+document.getElementById('connectForm').onsubmit=async e=>{
+ e.preventDefault()
+ if(working)return
+ working=true;token=secret.value.trim();secret.value=''
+ document.body.inert=true
+ try{
+  const result=await readRemote()
+  localCards=data
+  disconnect('GitHub modu · Sayfa yenilenince yeniden bağlan.')
+  showRemote(result.list,result.id)
+  linkButton.textContent='GitHub bağlı'
+  updatePanel()
+  if(!localCards.length)linkBox.close()
+ }catch(err){
+  token=''
+  document.getElementById('connectionError').textContent=describe(err)
+ }finally{working=false;document.body.inert=false}
+}
+document.getElementById('mergeCards').onclick=async()=>{
+ const extra=localCards.filter(c=>!data.some(d=>['en','tr','kind','note'].every(k=>d[k]===c[k])))
+ if(!extra.length)return alert('Yeni yerel kart yok.')
+ if(confirm(extra.length+' kart özel depoya eklensin mi? Yerel kopya korunur.')&&await save([...extra,...data]))linkBox.close()
+}
+document.getElementById('unlink').onclick=()=>{
+ token='';sha='';data=localCards;localCards=null;generation++
+ disconnect('Kartların bu tarayıcıda saklanır.')
+ linkButton.textContent='GitHub ile bağlan';syncStatus.textContent='Yerel mod'
+ linkBox.close();render()
+}
+window.addEventListener('focus',refreshCards)
+setInterval(refreshCards,30000)
+</script></html>
