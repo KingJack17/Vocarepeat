@@ -62,7 +62,8 @@ footer{font-size:14px}
 <button class="primary" id="show">Anlamı göster</button>
 <div hidden id="answer"><h3 id="meaning"></h3><p id="hint"></p><div class="row"><button onclick="rate(false)">Tekrar sor</button><button class="primary" id="good" onclick="rate(true)"></button></div></div></dialog>
 <dialog id="linkBox">
-<h2>GitHub ile eşitle</h2><p id="connectionError" role="alert"></p><button id="forget" hidden>Kaydedilen anahtarı unut</button>
+<h2>GitHub ile eşitle</h2><p id="connectionError" role="alert"></p><button hidden id="retryLink">Kayıtlı anahtarla tekrar dene</button>
+<button id="forget" hidden>Kaydedilen anahtarı unut</button>
 <form id="connectForm">
 <p>1. <a href="https://github.com/new?name=Vocarepeat-data" target="_blank" rel="noreferrer">Vocarepeat-data</a> deposunu bir kez Private ve Add README ile oluştur. Her zaman gizli tut.</p>
 <p>2. <a href="https://github.com/settings/personal-access-tokens/new?name=Vocarepeat&amp;contents=write" target="_blank" rel="noreferrer">Cihaza özel anahtar oluştur.</a> Only select repositories altında yalnızca Vocarepeat-data seç. Contents için Read and write izni ver.</p>
@@ -70,7 +71,7 @@ footer{font-size:14px}
 <label><input type="checkbox" style="width:auto;display:inline" id="remember"> Bu cihazda hatırla</label>
 <p>Anahtar sekme yenilenince korunur. İşaretlersen tarayıcı kapandıktan sonra da bu profilde saklanır. Aynı kingjack17.github.io alanındaki kodlar anahtara erişebilir. Yalnızca kendi cihazında ve sadece veri deposuna özel anahtarla kullan.</p>
 <button class="primary">Bağlan</button></form>
-<div hidden id="connectedPanel"><p>Şu anda özel depodaki kartları görüyorsun. Aynı kartlarda depodaki tekrar geçmişi korunur. Silinen kartlar Git geçmişinde kalır.</p>
+<div hidden id="connectedPanel"><p id="memoryState" role="status"></p><button id="keepKey">Bu cihazda hatırla</button><p>Şu anda özel depodaki kartları görüyorsun. Aynı kartlarda depodaki tekrar geçmişi korunur. Silinen kartlar Git geçmişinde kalır.</p>
 <button id="mergeCards"></button> <button id="unlink">Bağlantıyı kes ve unut</button></div>
 <p><button onclick="linkBox.close()">Kapat ve devam et</button></p></dialog>
 <script>
@@ -290,6 +291,12 @@ async function refreshCards(){
  }catch(e){if(version===generation)syncStatus.textContent='Eşitlenemedi. '+describe(e)}
 }
 function updatePanel(){
+ const stored=credentials()
+ const kept=!!token&&stored.saved===token
+ forget.hidden=!!token||!stored.value
+ retryLink.hidden=forget.hidden
+ keepKey.hidden=kept
+ memoryState.textContent=kept?'Bu tarayıcıda hatırlanıyor.':'Kalıcı kayıt yok. Sekmeyi kapatınca yeniden bağlanman gerekebilir.'
  document.getElementById('connectForm').hidden=!!token
  document.getElementById('connectedPanel').hidden=!token
  document.getElementById('connectionError').textContent=''
@@ -304,7 +311,30 @@ for(const modal of document.querySelectorAll('dialog')){
 const credentialKey='vocarepeat-github-v1'
 const remember=document.getElementById('remember')
 const forget=document.getElementById('forget')
+const retryLink=document.getElementById('retryLink')
+const keepKey=document.getElementById('keepKey')
+const memoryState=document.getElementById('memoryState')
+let retryTimer,attempts=0
+function credentials(){
+ let saved='',temporary=''
+ try{saved=localStorage.getItem(credentialKey)}catch{}
+ try{temporary=sessionStorage.getItem(credentialKey)}catch{}
+ return {saved,value:saved||temporary}
+}
+function storeKey(value,persistent){
+ const dest=persistent?localStorage:sessionStorage
+ dest.setItem(credentialKey,value)
+ if(dest.getItem(credentialKey)!==value)throw Error('Kayıt doğrulanamadı.')
+ try{(persistent?sessionStorage:localStorage).removeItem(credentialKey)}catch{}
+ remember.checked=persistent
+}
+keepKey.onclick=()=>{
+ if(!token||!confirm('Anahtar bu tarayıcıda saklanacak. kingjack17.github.io alanındaki kodlar anahtara erişebilir. Bu kişisel cihazda saklansın mı?'))return
+ try{storeKey(token,true);updatePanel()}catch{memoryState.textContent='Kaydedilemedi. Normal sekmede site verilerine izin ver.'}
+}
+retryLink.onclick=()=>restore(true)
 function clearCredential(){
+ clearTimeout(retryTimer)
  for(const area of ['localStorage','sessionStorage']){
   try{window[area].removeItem(credentialKey)}catch{}
  }
@@ -318,6 +348,7 @@ document.getElementById('connectForm').onsubmit=e=>{
 }
 async function connectGithub(value,automatic){
  if(working)return
+ clearTimeout(retryTimer)
  working=true;token=value;secret.value=''
  document.body.inert=true
  syncStatus.textContent='GitHub bağlantısı kuruluyor…'
@@ -327,21 +358,20 @@ async function connectGithub(value,automatic){
   let info='GitHub modu'
   if(!automatic){
    const persistent=remember.checked
-   clearCredential()
-   try{
-    const area=persistent?localStorage:sessionStorage
-    area.setItem(credentialKey,value)
-    remember.checked=persistent
-   }catch{info+=' · Tarayıcı anahtarı saklayamadı.'}
+   try{storeKey(value,persistent)}
+   catch{alert('Anahtar saklanamadı. Normal sekmede site verilerine izin ver.')}
   }
+  attempts=0
   disconnect(info)
   showRemote(result.list,result.id)
   linkButton.textContent='GitHub bağlı'
   updatePanel()
-  if(!automatic&&!localCards.length)linkBox.close()
+  if(linkBox.open&&(automatic||!localCards.length))linkBox.close()
  }catch(err){
   token=''
-  syncStatus.textContent='Yerel mod · '+describe(err)
+  const retryable=automatic&&(err.name==='TypeError'||err.name==='TimeoutError'||/\(5\d\d\)/.test(err.message))
+  if(retryable&&attempts<3)retryTimer=setTimeout(()=>restore(),[3000,9000,20000][attempts++])
+  syncStatus.textContent='Yerel mod · '+describe(err)+(credentials().value?' Anahtar kayıtlı. GitHub ile bağlan menüsünden tekrar deneyebilirsin.':'')
   document.getElementById('connectionError').textContent=describe(err)
  }finally{working=false;document.body.inert=false}
 }
@@ -359,13 +389,15 @@ document.getElementById('unlink').onclick=()=>{
 }
 window.addEventListener('focus',refreshCards)
 setInterval(refreshCards,30000)
-try{
- const saved=localStorage.getItem(credentialKey)
- const previous=saved||sessionStorage.getItem(credentialKey)
- if(previous){
-  remember.checked=!!saved
-  forget.hidden=false
-  connectGithub(previous,true)
- }
-}catch{syncStatus.textContent='Yerel mod · Tarayıcı depolama iznini kontrol et.'}
+function restore(manual=false){
+ if(working||token||(!manual&&(document.hidden||document.querySelector('dialog[open]'))))return
+ const {saved,value}=credentials()
+ if(!value)return
+ remember.checked=!!saved
+ connectGithub(value,true)
+}
+window.addEventListener('online',()=>restore())
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)restore()})
+window.addEventListener('pageshow',()=>restore())
+restore()
 </script></html>
